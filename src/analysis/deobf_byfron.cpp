@@ -1,4 +1,4 @@
-// tools/rblx_dumper/deobf_byfron.cpp
+// src/analysis/deobf_byfron.cpp
 // Native C++20 recursive-descent CFG tracer and dead-byte cleaner for .byfron.
 
 #define NOMINMAX

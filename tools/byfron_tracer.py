@@ -1,4 +1,4 @@
-# tools/rblx_dumper/byfron_tracer.py
+# tools/byfron_tracer.py
 # Recursive-descent CFG tracer, dead-byte cleaner, and VEH/syscall anchor finder for .byfron.
 
 import collections
@@ -6,6 +6,9 @@ import os
 import struct
 import sys
 import capstone
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # repo root
+DUMP_DIR = os.path.join(BASE_DIR, "out", "dump_out")
 
 X86_GRP_JUMP = capstone.CS_GRP_JUMP
 X86_GRP_CALL = capstone.CS_GRP_CALL
@@ -142,8 +145,8 @@ def trace_cfg(data: bytearray, img_base: int, secs, byf_va: int, byf_size: int, 
 
 
 def main():
-    in_path = sys.argv[1] if len(sys.argv) > 1 else r"tools\rblx_dumper\out\dump_out\RobloxPlayerBeta.dll.dump.exe"
-    out_path = sys.argv[2] if len(sys.argv) > 2 else r"tools\rblx_dumper\out\dump_out\RobloxPlayerBeta.dll.cfg_clean.exe"
+    in_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DUMP_DIR, "RobloxPlayerBeta.dll.dump.exe")
+    out_path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(DUMP_DIR, "RobloxPlayerBeta.dll.cfg_clean.exe")
     rep_path = os.path.splitext(out_path)[0] + "_trace.txt"
 
     with open(in_path, "rb") as f:

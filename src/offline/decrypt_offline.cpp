@@ -1,3 +1,8 @@
+// src/offline/decrypt_offline.cpp
+// Offline RobloxPlayerBeta.exe decryptor (Unicorn). Built twice by build.ps1:
+//   decrypt_offline.exe     uses the host's CPUID, firmware tables and driver list
+//   decrypt_offline_ci.exe  /DDECRYPT_OFFLINE_CI: fixed or cleaned answers, for CI runners (VMs)
+
 #define NOMINMAX
 #include <windows.h>
 #include <intrin.h>
@@ -1184,6 +1189,8 @@ static void hook_cpuid_cb(uc_engine* uc, void*) {
     uc_reg_read(uc, UC_X86_REG_RCX, &rcx);
     const std::uint32_t leaf = static_cast<std::uint32_t>(rax);
     const std::uint32_t subleaf = static_cast<std::uint32_t>(rcx);
+#ifdef DECRYPT_OFFLINE_CI
+    // CI runners are VMs: answer CPUID from a fixed table instead of the host
     std::uint32_t cpu[4]{};
     auto set4 = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) {
         cpu[0] = a; cpu[1] = b; cpu[2] = c; cpu[3] = d;
@@ -1215,6 +1222,21 @@ static void hook_cpuid_cb(uc_engine* uc, void*) {
     std::uint64_t r_ebx = cpu[1];
     std::uint64_t r_ecx = cpu[2];
     std::uint64_t r_edx = cpu[3];
+#else
+    int cpu[4]{};
+    if (leaf >= 0x40000000U && leaf <= 0x400000FFU) {
+        cpu[0] = cpu[1] = cpu[2] = cpu[3] = 0;
+    } else {
+        __cpuidex(cpu, static_cast<int>(leaf), static_cast<int>(subleaf));
+        if (leaf == 1) {
+            cpu[2] &= ~(1 << 31); // Clear HypervisorPresent bit
+        }
+    }
+    std::uint64_t r_eax = static_cast<std::uint32_t>(cpu[0]);
+    std::uint64_t r_ebx = static_cast<std::uint32_t>(cpu[1]);
+    std::uint64_t r_ecx = static_cast<std::uint32_t>(cpu[2]);
+    std::uint64_t r_edx = static_cast<std::uint32_t>(cpu[3]);
+#endif
     uc_reg_write(uc, UC_X86_REG_RAX, &r_eax);
     uc_reg_write(uc, UC_X86_REG_RBX, &r_ebx);
     uc_reg_write(uc, UC_X86_REG_RCX, &r_ecx);
@@ -1498,7 +1520,7 @@ static void hook_syscall_cb(uc_engine* uc, void* ud) {
         if (r10 == 76 && rdx != 0 && r8 >= 0x10) {
             std::uint32_t hdr[4]{};
             uc_mem_read(uc, rdx, hdr, sizeof(hdr));
-            if (hdr[0] == 0x41435049 && hdr[1] == 0) { // ACPI Enumerate -> only 1 table ('FACP')
+            if (hdr[0] == 0x41435049 && hdr[1] == 0) { // ACPI Enumerate -> only 1 table ('FACP') for speed
                 const std::uint32_t need = 0x14;
                 if (r8 < need) {
                     hdr[3] = 4;
@@ -1513,6 +1535,7 @@ static void hook_syscall_cb(uc_engine* uc, void* ud) {
                     if (r9 != 0) uc_mem_write(uc, r9, &need, 4);
                     ret = 0;
                 }
+#ifdef DECRYPT_OFFLINE_CI
             } else if (hdr[0] == 0x41435049 && hdr[1] == 1) { // ACPI GetTable -> clean 'FACP'
                 const std::uint32_t tbl_sz = 0x40;
                 const std::uint32_t need = 0x10 + tbl_sz;
@@ -1570,12 +1593,25 @@ static void hook_syscall_cb(uc_engine* uc, void* ud) {
                     if (r9 != 0) uc_mem_write(uc, r9, &need, 4);
                     ret = 0;
                 }
+#endif
             } else {
+#ifndef DECRYPT_OFFLINE_CI
+                using NtQsiFn = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
+                static auto real_ntqsi = reinterpret_cast<NtQsiFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation"));
+                std::vector<std::uint8_t> buf(static_cast<std::size_t>(r8), 0);
+                uc_mem_read(uc, rdx, buf.data(), buf.size());
+                ULONG ret_len = 0;
+                LONG st_nt = real_ntqsi ? real_ntqsi(76, buf.data(), static_cast<ULONG>(buf.size()), &ret_len) : -1;
+                uc_mem_write(uc, rdx, buf.data(), buf.size());
+                if (r9 != 0) uc_mem_write(uc, r9, &ret_len, 4);
+                ret = static_cast<std::uint32_t>(st_nt);
+#else
                 const std::uint32_t need = 0x10;
                 hdr[3] = 0;
                 uc_mem_write(uc, rdx, hdr, sizeof(hdr));
                 if (r9 != 0) uc_mem_write(uc, r9, &need, 4);
                 ret = 0;
+#endif
             }
         } else if (r10 == 35) { // SystemKernelDebuggerInformation
             const std::uint32_t need = 2;
@@ -1619,6 +1655,7 @@ static void hook_syscall_cb(uc_engine* uc, void* ud) {
             std::vector<std::uint8_t> buf(static_cast<std::size_t>(std::max<std::uint64_t>(r8, 8)), 0);
             ULONG ret_len = 0;
             LONG st_nt = real_ntqsi ? real_ntqsi(77, r8 ? buf.data() : nullptr, static_cast<ULONG>(r8), &ret_len) : -1;
+#ifdef DECRYPT_OFFLINE_CI
             if (st_nt == 0 && r8 >= 0x130) {
                 std::size_t off = 0;
                 while (off + 0x130 <= r8) {
@@ -1639,6 +1676,7 @@ static void hook_syscall_cb(uc_engine* uc, void* ud) {
                     off += next_off;
                 }
             }
+#endif
             if (rdx != 0 && r8 > 0) uc_mem_write(uc, rdx, buf.data(), static_cast<std::size_t>(r8));
             if (r9 != 0) uc_mem_write(uc, r9, &ret_len, 4);
             ret = static_cast<std::uint32_t>(st_nt);
