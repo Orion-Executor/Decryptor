@@ -1,4 +1,4 @@
-// tools/rblx_dumper/decrypt_rbx.cpp
+// src/live/decrypt_rbx.cpp
 // C++20 / Windows x64 / MSVC
 // Update-proof native static+live-paged .text decryptor using Unicorn Engine.
 

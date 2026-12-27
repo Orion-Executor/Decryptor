@@ -8,11 +8,11 @@ if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found at $vcvars" }
 
 Push-Location $PSScriptRoot
 try {
-    New-Item -ItemType Directory -Force -Path out | Out-Null
+    New-Item -ItemType Directory -Force -Path out, out\obj | Out-Null
     $cmd = "`"$vcvars`" >nul && " +
-           "cl /nologo /std:c++20 /O1 /GS- /GR- /EHs-c- /W4 /Foout\ /LD rblx_pic_stub.cpp /link /NODEFAULTLIB /ENTRY:StubEntry /NOIMPLIB /MERGE:.stub=.text /MERGE:.rdata=.text /SECTION:.text,ERW /OPT:REF /OPT:ICF /OUT:out\rblx_pic_stub.dll && " +
-           "cl /nologo /std:c++20 /O2 /W4 /EHsc /Foout\ /LD rblx_fault_agent.cpp /link /OUT:out\rblx_fault_agent.dll && " +
-           "cl /nologo /std:c++20 /O2 /W4 /EHsc /Foout\ rblx_dumper.cpp /link /OUT:out\rblx_dumper.exe"
+           "cl /nologo /std:c++20 /O1 /GS- /GR- /EHs-c- /W4 /Foout\obj\ /LD /Iinclude src\live\rblx_pic_stub.cpp /link /NODEFAULTLIB /ENTRY:StubEntry /NOIMPLIB /MERGE:.stub=.text /MERGE:.rdata=.text /SECTION:.text,ERW /OPT:REF /OPT:ICF /OUT:out\rblx_pic_stub.dll && " +
+           "cl /nologo /std:c++20 /O2 /W4 /EHsc /Foout\obj\ /LD /Iinclude src\live\rblx_fault_agent.cpp /link /OUT:out\rblx_fault_agent.dll && " +
+           "cl /nologo /std:c++20 /O2 /W4 /EHsc /Foout\obj\ /Iinclude src\live\rblx_dumper.cpp /link /OUT:out\rblx_dumper.exe"
     cmd.exe /c $cmd
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -23,9 +23,9 @@ try {
         $ucLib = Join-Path $ucDir "lib\unicorn.lib"
         $ucDll = Join-Path $ucDir "lib\unicorn.dll"
         $cmd2 = "`"$vcvars`" >nul && " +
-                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$ucInc`" /Foout\ decrypt_rbx.cpp /link `"$ucLib`" /OUT:out\decrypt_rbx.exe && " +
-                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$ucInc`" /Foout\ decrypt_offline.cpp /link `"$ucLib`" /OUT:out\decrypt_offline.exe && " +
-                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$ucInc`" /Foout\ decrypt_offline_ci.cpp /link `"$ucLib`" /OUT:out\decrypt_offline_ci.exe"
+                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$ucInc`" /Foout\obj\ src\live\decrypt_rbx.cpp /link `"$ucLib`" /OUT:out\decrypt_rbx.exe && " +
+                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$ucInc`" /Foout\obj\ src\offline\decrypt_offline.cpp /link `"$ucLib`" /OUT:out\decrypt_offline.exe && " +
+                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$ucInc`" /DDECRYPT_OFFLINE_CI /Foout\obj\decrypt_offline_ci.obj src\offline\decrypt_offline.cpp /link `"$ucLib`" /OUT:out\decrypt_offline_ci.exe"
         cmd.exe /c $cmd2
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Copy-Item -Force $ucDll (Join-Path $PSScriptRoot "out\unicorn.dll")
@@ -37,8 +37,8 @@ try {
         $csInc = Join-Path $csDir "include"
         $csDll = Join-Path $csDir "lib\capstone.dll"
         $cmd3 = "`"$vcvars`" >nul && " +
-                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$csInc`" /Foout\ deobf_byfron.cpp /link /OUT:out\deobf_byfron.exe && " +
-                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$csInc`" /Foout\ offset_dumper.cpp /link /OUT:out\offset_dumper.exe"
+                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$csInc`" /Foout\obj\ src\analysis\deobf_byfron.cpp /link /OUT:out\deobf_byfron.exe && " +
+                "cl /nologo /std:c++20 /MD /O2 /W4 /EHsc /I`"$csInc`" /Foout\obj\ src\analysis\offset_dumper.cpp /link /OUT:out\offset_dumper.exe"
         cmd.exe /c $cmd3
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Copy-Item -Force $csDll (Join-Path $PSScriptRoot "out\capstone.dll")

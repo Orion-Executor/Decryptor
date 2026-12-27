@@ -35,7 +35,7 @@ try {
 
     $cmd = "`"$vcvars`" >nul && " +
            "cl /nologo /std:c++20 /kernel /GS- /GR- /EHs-c- /O2 /W4 /D_AMD64_ " +
-           "/I`"$kmInc`" /I`"$sharedInc`" /Fo`"$outDir\rblx_kdrv.obj`" /c rblx_kdrv.cpp && " +
+           "/I`"$kmInc`" /I`"$sharedInc`" /I..\include /Fo`"$outDir\rblx_kdrv.obj`" /c rblx_kdrv.cpp && " +
            "link /nologo /DRIVER /NODEFAULTLIB /SUBSYSTEM:NATIVE /ENTRY:DriverEntry /MERGE:.rdata=.text " +
            "/OPT:REF /OPT:ICF /OUT:`"$outDir\rblx_kdrv.sys`" `"$outDir\rblx_kdrv.obj`" `"$kmLib\ntoskrnl.lib`""
     cmd.exe /c $cmd

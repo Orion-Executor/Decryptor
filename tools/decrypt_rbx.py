@@ -1,4 +1,4 @@
-# tools/rblx_dumper/decrypt_rbx.py
+# tools/decrypt_rbx.py
 # Multi-version static .text decryptor for dumped RobloxPlayerBeta.exe + RobloxPlayerBeta.dll.
 # Auto-discovers PE bounds, HeapAlloc sites, KuedHandler, and PageStateCheck across builds.
 
@@ -13,7 +13,7 @@ import pefile
 from unicorn import *
 from unicorn.x86_const import *
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # repo root
 DUMP_DIR = os.path.join(BASE_DIR, 'out', 'dump_out')
 
 DEFAULT_HYPERION = os.path.join(DUMP_DIR, 'RobloxPlayerBeta.dll.dump.exe')

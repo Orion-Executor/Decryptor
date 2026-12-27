@@ -1,4 +1,4 @@
-// tools/rblx_dumper/offset_dumper.cpp
+// src/analysis/offset_dumper.cpp
 // Update-proof C++20 offset, RTTI vtable, and anchor dumper for decrypted RobloxPlayerBeta.exe.
 
 #define NOMINMAX
